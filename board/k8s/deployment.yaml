@@ -14,6 +14,6 @@ spec:
     spec:
       containers:
       - name: hackathon-app
-        image: 736722722555.dkr.ecr.ap-south-1.amazonaws.com/hackathon-app:4721b504d0b72402ea15bf7b2a12c6dffe3fc824
+        image: 337909760489.dkr.ecr.ap-south-1.amazonaws.com/hackathon-app:b8d7cda04726be781e2d523c593e7b862945d3ef
         ports:
         - containerPort: 8080
