@@ -27,6 +27,26 @@ target/
 /.nb-gradle/
 build/
 !**/src/main/**/build/
+
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+crash.log
+crash.*.log
+
+# Terraform variable files
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# IDE
+.vscode/
+.idea/
 !**/src/test/**/build/
 
 ### VS Code ###
