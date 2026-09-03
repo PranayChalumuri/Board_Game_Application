@@ -1,5 +1,5 @@
 resource "aws_instance" "devsecops_runner" {
-  ami           = "ami-0a14f53a6fe4dfcd1"
+  ami           = "Your AMI ID"
   instance_type = "t3.medium"
   key_name      = "Balu"
 
