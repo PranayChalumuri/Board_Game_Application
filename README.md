@@ -57,74 +57,60 @@ The repository workflow is intended to follow this path:
 
 The Kubernetes Service is configured as a LoadBalancer, exposing port 80 and forwarding traffic to the application container on port 8080.
 
-## System architecture
+## Project architecture
 
-The diagram below shows the intended application and deployment flow represented by the repository configuration. It describes the configured design, not proof that every AWS component has been deployed and tested end to end.
+This project can be understood in **three simple stages**: prepare the AWS infrastructure, build and deliver the application, and run the application for users.
 
-### High-level architecture
+### 1. Simple architecture diagram
 
 ```mermaid
-flowchart TB
-    U[Players / Users] -->|HTTPS / HTTP| LB[AWS Load Balancer]
-    LB --> SVC[Kubernetes Service]
-    SVC --> DEP[Amazon EKS Deployment]
-    DEP --> POD1[Board Game App Pod]
-    DEP --> POD2[Board Game App Pod]
-    POD1 --> APP[Spring Boot Application]
-    POD2 --> APP
-    APP --> WEB[Thymeleaf UI / REST APIs]
-    APP --> DB[(H2 Database)]
+flowchart TD
+    A[Developer pushes code] --> B[GitHub Repository]
+    B --> C[GitHub Actions CI/CD]
+    C --> D[Build application]
+    D --> E[Check code with SonarQube]
+    E --> F[Build Docker image]
+    F --> G[Scan image with Trivy]
+    G --> H[Store image in Amazon ECR]
+    H --> I[Deploy to Amazon EKS]
+    I --> J[Board Game Application]
+    J --> K[Users access the application]
 
-    DEV[Developer] -->|Push to main| GH[GitHub Repository]
-    GH --> GHA[GitHub Actions]
-    GHA --> BUILD[Maven Build]
-    BUILD --> SQ[SonarQube Analysis]
-    BUILD --> TRIVY[Trivy Image Scan]
-    BUILD --> DOCKER[Docker Image Build]
-    DOCKER --> ECR[Amazon ECR]
-    ECR -->|Image pull / deploy reference| DEP
-    GHA -->|kubectl apply / update kubeconfig| EKS[Amazon EKS Cluster]
-    EKS --> DEP
-
-    TF[Terraform] --> VPC[AWS VPC / Subnets / Routing]
-    TF --> EKS
-    TF --> ECR
-    TF --> EC2[EC2 DevSecOps Tools Host]
+    T[Terraform] -. creates AWS infrastructure .-> I
+    T -. creates registry .-> H
 ```
 
-### Request flow
+### 2. Understand it in three parts
 
-1. A player accesses the application through the Kubernetes LoadBalancer Service.
-2. The Service routes traffic to the Spring Boot application pods running in the EKS Deployment.
-3. Spring MVC controllers handle page requests and REST API calls.
-4. Thymeleaf renders the web pages; Spring Security controls authentication and role-based access.
-5. The application uses the configured H2 database for application data.
+| Part | What happens | Main tools |
+|---|---|---|
+| **Infrastructure** | Prepare the AWS network and services needed to host the application. | Terraform, VPC, subnets, IAM, EC2, ECR, EKS |
+| **Build and delivery** | Build the code, check quality, package it, scan the image and publish it. | GitHub, GitHub Actions, Maven, SonarQube, Docker, Trivy, ECR |
+| **Run the application** | Kubernetes runs the application containers and exposes the app to users. | Amazon EKS, Kubernetes Deployment and LoadBalancer Service |
 
-### CI/CD and infrastructure flow
+### 3. What happens when someone uses the application?
 
-1. A developer pushes code to the GitHub repository's main branch.
-2. GitHub Actions runs the Maven build and the configured SonarQube and Trivy checks.
-3. The workflow builds a Docker image and pushes it to Amazon ECR.
-4. The workflow configures access to the EKS cluster and applies the Kubernetes manifests.
-5. Terraform defines the AWS infrastructure components, including networking, ECR, EKS, IAM and the EC2 tools host.
+1. A developer pushes an updated version of the code to GitHub.
+2. GitHub Actions starts the configured pipeline.
+3. The pipeline builds the Spring Boot application and runs the configured code-quality analysis.
+4. Docker packages the application into an image, and Trivy scans that image.
+5. The image is pushed to Amazon ECR, which stores container images.
+6. The Kubernetes deployment on Amazon EKS runs the application pods.
+7. The Kubernetes LoadBalancer Service provides an entry point for users.
 
-### How to explain this project to a recruiter
+### 4. Where Terraform fits
 
-**30–45 second explanation:**
+Terraform is not another step in every application request. It is used to define and provision the AWS environment that supports the deployment, including the VPC, subnets, security groups, IAM resources, EC2 tools host, ECR and EKS.
 
-"I developed a Java Spring Boot board game application and worked on preparing its AWS DevSecOps deployment architecture. The application provides game listings, user authentication, reviews and score tracking. On the deployment side, I containerized the application using Docker and configured Kubernetes manifests for running it on Amazon EKS. I used Terraform to define AWS infrastructure such as the VPC, subnets, ECR and EKS. I also configured a GitHub Actions pipeline that builds the application, runs SonarQube analysis and Trivy image scanning, pushes the image to ECR and applies the Kubernetes deployment. This project helped me understand how application development, infrastructure as code, containerization and CI/CD fit together."
+### 5. Interview explanation
 
-**If the interviewer asks whether it is live in AWS:**
+"I built a Java Spring Boot board game application and prepared an AWS deployment pipeline for it. First, I used Terraform to define the AWS infrastructure, including networking and services such as ECR and EKS. When code is pushed to GitHub, GitHub Actions builds the application, runs SonarQube analysis, creates a Docker image, scans it with Trivy and pushes it to ECR. The application is then deployed on Amazon EKS using Kubernetes. The Kubernetes Service exposes the application so users can access it."
 
-" I have implemented the application and prepared the infrastructure and CI/CD configuration in the repository. I would distinguish that from a fully verified production deployment; I am not claiming a live production rollout unless I have validated it end to end."
+### 6. Monitoring note
 
-### Be ready to explain these five areas
+The application includes Spring Boot Actuator and a Prometheus metrics endpoint. A complete Prometheus and Grafana deployment is not currently represented in the repository, so describe those tools as implemented only if you have separately configured and tested them.
 
-- **Application:** Spring Boot controllers, Thymeleaf, Spring Security and H2.
-- **Containerization:** Why Docker packages the application and its runtime.
-- **CI/CD:** What each GitHub Actions stage does and how code reaches the image registry.
-- **AWS infrastructure:** Why VPC, subnets, IAM, ECR and EKS are used.
-- **Kubernetes:** How a Deployment maintains pods and how a Service exposes the application.
+> **Accuracy note:** This diagram represents the configuration currently present in the repository. It does not claim that a successful end-to-end deployment to AWS has been verified. The current GitHub Actions workflow uses GitHub Actions; Jenkins is not part of that workflow.
 
 ## Repository structure
 
