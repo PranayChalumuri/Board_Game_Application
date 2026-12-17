@@ -1,30 +1,172 @@
+# Board Game Application – AWS DevSecOps Project
 
-🚀 CloudShield DevSecOps Pipeline on AWS
+A Java Spring Boot web application for exploring and playing simple board games, with infrastructure and CI/CD configuration for a containerized AWS deployment.
 
-Designed and implemented a production-style DevSecOps pipeline that automates infrastructure provisioning, application build, security scanning, container deployment, and monitoring using AWS cloud services and modern DevSecOps practices.
+> **Project status:** This repository contains application code and deployment automation/configuration. A successful end-to-end AWS deployment has not been independently verified.
 
-Key Highlights
+## Overview
 
-✔ Provisioned AWS infrastructure using Terraform (Infrastructure as Code)
+The application combines Spring MVC, Thymeleaf, Spring Security and an H2 database. The repository also includes a Dockerfile, Kubernetes manifests, Terraform infrastructure definitions and a GitHub Actions workflow.
 
-✔ Automated CI/CD using Jenkins integrated with GitHub
+## Application features
 
-✔ Containerized the application using Docker
+- Browse board games and view game details.
+- Register and sign in.
+- Role-based access for USER and MANAGER roles.
+- Add, edit and delete reviews.
+- Add board games and access the play hub.
+- Record game outcomes and view score summaries and a top-10 leaderboard.
 
-✔ Stored images in Amazon ECR
+Games represented in the application include Tic-Tac-Toe, Connect Four, Memory Match, Rock Paper Scissors and Number Guess.
 
-✔ Deployed workloads to Amazon EKS
+### API overview
 
-✔ Integrated SonarQube for static code quality analysis
+- GET /api/boardgames – list board games.
+- GET /api/boardgames/{id} – retrieve a board game.
+- POST /api/boardgames – create a board game.
+- GET /secured/api/scores – retrieve score information.
+- POST /secured/api/scores – record a game result.
 
-✔ Integrated Trivy for container vulnerability scanning
+The score API uses the game keys ttt, c4, memory, rps and guess. Outcomes are represented as wins, losses or draws, with the application assigning 3, 0 and 1 points respectively.
 
-✔ Configured Prometheus and Grafana for real-time monitoring
+## Technology stack
 
-✔ Implemented Kubernetes LoadBalancer for public application access
+| Area | Technologies |
+|---|---|
+| Backend | Java, Spring Boot, Spring MVC |
+| Security | Spring Security, JDBC user details, BCrypt password encoder |
+| UI | Thymeleaf, HTML, CSS, JavaScript, Bootstrap |
+| Database | H2, JDBC, SQL schema initialization |
+| Build | Maven |
+| Container | Docker |
+| Orchestration | Kubernetes, Amazon EKS |
+| AWS | Amazon ECR, EC2, EKS, IAM, VPC |
+| Infrastructure as Code | Terraform |
+| CI/CD and security | GitHub Actions, SonarQube, Trivy |
+| Metrics endpoint | Spring Boot Actuator, Micrometer, Prometheus registry |
 
-✔ Eliminated manual deployment through a fully automated pipeline
+## Deployment architecture (configured)
 
-Technology Stack
+The repository workflow is intended to follow this path:
 
-AWS • Terraform • Jenkins • GitHub • Docker • Kubernetes (EKS) • Amazon ECR • SonarQube • Trivy • Prometheus • Grafana • Linux • Bas
+1. A push to main or a manual workflow dispatch starts GitHub Actions.
+2. The workflow checks out the source and builds the Maven project.
+3. SonarQube analysis and a Trivy container scan are run.
+4. The Docker image is built and pushed to Amazon ECR.
+5. The workflow updates the EKS kubeconfig and applies the Kubernetes manifests.
+
+The Kubernetes Service is configured as a LoadBalancer, exposing port 80 and forwarding traffic to the application container on port 8080.
+
+## Repository structure
+
+    .
+    ├── .github/workflows/deployment.yaml
+    ├── board/
+    │   ├── src/
+    │   ├── k8s/deployment.yaml
+    │   ├── k8s/service.yaml
+    │   ├── Dockerfile
+    │   └── pom.xml
+    ├── infrastructure/terraform/
+    │   ├── provider.tf
+    │   ├── vpc.tf
+    │   ├── ec2.tf
+    │   ├── ecr.tf
+    │   ├── eks.tf
+    │   ├── iam.tf
+    │   ├── security-groups.tf
+    │   ├── variables.tf
+    │   ├── outputs.tf
+    │   └── install.sh
+    └── README.md
+
+## Run locally
+
+Prerequisites: a compatible JDK and Maven.
+
+From the repository root:
+
+    cd board
+    mvn clean package
+    java -jar target/*.jar
+
+If the Maven wrapper is present, use ./mvnw clean package on Linux/macOS or ./mvnw.cmd clean package in Windows PowerShell.
+
+The application is configured to use an embedded H2 database. Check the application configuration for the active local port and database settings before running.
+
+## Build and run with Docker
+
+From the board directory:
+
+    docker build -t board-game-app:local .
+    docker run --rm -p 8080:8080 board-game-app:local
+
+Then open http://localhost:8080.
+
+## Kubernetes deployment
+
+The manifests are in board/k8s/. The Deployment currently declares two replicas, and the Service uses type LoadBalancer.
+
+Before applying the manifests:
+
+1. Update the Deployment image to the exact ECR image URI and tag produced by your workflow.
+2. Ensure your kubectl context points to the intended EKS cluster.
+3. Review namespace, resource, networking and access requirements.
+
+Apply and inspect from the board directory:
+
+    kubectl apply -f k8s/
+    kubectl get deployments
+    kubectl get pods
+    kubectl get services
+
+## AWS infrastructure with Terraform
+
+Terraform configuration is located in infrastructure/terraform/. It defines AWS resources including a VPC, public subnets, routing, security groups, IAM resources, an EC2 tools instance, an ECR repository and an EKS cluster/node group.
+
+Review and customize the configuration before provisioning. Run these commands from infrastructure/terraform/:
+
+    terraform init
+    terraform validate
+    terraform plan
+
+Review the plan carefully before considering terraform apply; provisioning AWS resources can incur charges.
+
+## GitHub Actions workflow
+
+The workflow at .github/workflows/deployment.yaml is configured for pushes to main and manual dispatch. Its steps include Java setup, Maven packaging, SonarQube analysis, AWS credential configuration, ECR login, Docker build, Trivy scanning, image push and Kubernetes apply.
+
+Configure the required repository secrets and variables for your own AWS, ECR, EKS and SonarQube environment. Never commit access keys or tokens.
+
+## Security and configuration notes
+
+- Remove demo accounts and passwords from public documentation. If any published sample credential is real or was reused, rotate it immediately.
+- Do not commit AWS keys, private keys, tokens, Terraform state files or plan files.
+- Restrict management ports and security-group ingress to trusted IP ranges. Avoid exposing SSH, SonarQube or Grafana management interfaces to 0.0.0.0/0.
+- Replace the placeholder AMI value in the EC2 Terraform configuration with a valid AMI for the target region.
+- Review the H2 console and Actuator exposure before using the application outside a local development environment.
+- Apply least-privilege IAM policies and protect deployment credentials.
+
+## Items to validate before deployment
+
+- **Java version consistency:** the Maven project declares Java 11, while the Dockerfile and GitHub Actions workflow use Java 17. Standardize and test the intended version.
+- **AMI configuration:** replace the placeholder AMI ID before Terraform provisioning.
+- **Image tag consistency:** ensure the image URI/tag in the Kubernetes Deployment matches the image pushed by the workflow.
+- **CI test coverage:** the workflow currently packages with tests skipped. Add and run automated tests before relying on the pipeline.
+- **Trivy enforcement:** confirm the scan's vulnerability threshold and failure behavior meet your security requirements.
+- **AWS configuration:** verify required secrets, IAM permissions, EKS access and region-specific settings.
+- **Monitoring:** Actuator/Micrometer Prometheus metrics support is configured in the application, but this repository does not include a complete Prometheus/Grafana deployment configuration.
+
+## Possible next improvements
+
+- Standardize the Java version across Maven, Docker and CI.
+- Add unit and integration tests and make CI fail when tests fail.
+- Use immutable image tags and pass the generated image reference into deployment.
+- Add Kubernetes readiness/liveness probes and resource requests/limits.
+- Tighten security-group rules and IAM permissions.
+- Add a documented monitoring stack if Prometheus and Grafana are required.
+- Document environment variables, secret names and deployment prerequisites without exposing secret values.
+
+---
+
+Repository: https://github.com/PranayChalumuri/Board_Game_Application
