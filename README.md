@@ -57,6 +57,75 @@ The repository workflow is intended to follow this path:
 
 The Kubernetes Service is configured as a LoadBalancer, exposing port 80 and forwarding traffic to the application container on port 8080.
 
+## System architecture
+
+The diagram below shows the intended application and deployment flow represented by the repository configuration. It describes the configured design, not proof that every AWS component has been deployed and tested end to end.
+
+### High-level architecture
+
+```mermaid
+flowchart TB
+    U[Players / Users] -->|HTTPS / HTTP| LB[AWS Load Balancer]
+    LB --> SVC[Kubernetes Service]
+    SVC --> DEP[Amazon EKS Deployment]
+    DEP --> POD1[Board Game App Pod]
+    DEP --> POD2[Board Game App Pod]
+    POD1 --> APP[Spring Boot Application]
+    POD2 --> APP
+    APP --> WEB[Thymeleaf UI / REST APIs]
+    APP --> DB[(H2 Database)]
+
+    DEV[Developer] -->|Push to main| GH[GitHub Repository]
+    GH --> GHA[GitHub Actions]
+    GHA --> BUILD[Maven Build]
+    BUILD --> SQ[SonarQube Analysis]
+    BUILD --> TRIVY[Trivy Image Scan]
+    BUILD --> DOCKER[Docker Image Build]
+    DOCKER --> ECR[Amazon ECR]
+    ECR -->|Image pull / deploy reference| DEP
+    GHA -->|kubectl apply / update kubeconfig| EKS[Amazon EKS Cluster]
+    EKS --> DEP
+
+    TF[Terraform] --> VPC[AWS VPC / Subnets / Routing]
+    TF --> EKS
+    TF --> ECR
+    TF --> EC2[EC2 DevSecOps Tools Host]
+```
+
+### Request flow
+
+1. A player accesses the application through the Kubernetes LoadBalancer Service.
+2. The Service routes traffic to the Spring Boot application pods running in the EKS Deployment.
+3. Spring MVC controllers handle page requests and REST API calls.
+4. Thymeleaf renders the web pages; Spring Security controls authentication and role-based access.
+5. The application uses the configured H2 database for application data.
+
+### CI/CD and infrastructure flow
+
+1. A developer pushes code to the GitHub repository's main branch.
+2. GitHub Actions runs the Maven build and the configured SonarQube and Trivy checks.
+3. The workflow builds a Docker image and pushes it to Amazon ECR.
+4. The workflow configures access to the EKS cluster and applies the Kubernetes manifests.
+5. Terraform defines the AWS infrastructure components, including networking, ECR, EKS, IAM and the EC2 tools host.
+
+### How to explain this project to a recruiter
+
+**30–45 second explanation:**
+
+"I developed a Java Spring Boot board game application and worked on preparing its AWS DevSecOps deployment architecture. The application provides game listings, user authentication, reviews and score tracking. On the deployment side, I containerized the application using Docker and configured Kubernetes manifests for running it on Amazon EKS. I used Terraform to define AWS infrastructure such as the VPC, subnets, ECR and EKS. I also configured a GitHub Actions pipeline that builds the application, runs SonarQube analysis and Trivy image scanning, pushes the image to ECR and applies the Kubernetes deployment. This project helped me understand how application development, infrastructure as code, containerization and CI/CD fit together."
+
+**If the interviewer asks whether it is live in AWS:**
+
+" I have implemented the application and prepared the infrastructure and CI/CD configuration in the repository. I would distinguish that from a fully verified production deployment; I am not claiming a live production rollout unless I have validated it end to end."
+
+### Be ready to explain these five areas
+
+- **Application:** Spring Boot controllers, Thymeleaf, Spring Security and H2.
+- **Containerization:** Why Docker packages the application and its runtime.
+- **CI/CD:** What each GitHub Actions stage does and how code reaches the image registry.
+- **AWS infrastructure:** Why VPC, subnets, IAM, ECR and EKS are used.
+- **Kubernetes:** How a Deployment maintains pods and how a Service exposes the application.
+
 ## Repository structure
 
     .
